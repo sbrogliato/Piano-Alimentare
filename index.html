@@ -171,6 +171,12 @@
   .conv-legend .sw{ width:9px; height:9px; border-radius:3px; }
   .conv-legend .sw.protein{ background:var(--accent-on); }
   .conv-legend .sw.kcal{ background:var(--accent-off); }
+  .conv-legend{ flex-wrap:wrap; }
+  .conv-legend .sw.schema{ background:var(--accent-on-ink); }
+  .conv-value.schema{ background:var(--accent-on-soft); }
+  .conv-value.schema .lbl{ color:var(--accent-on-ink); font-weight:600; }
+  .conv-value.schema .num{ color:var(--accent-on-ink); }
+  .conv-row .name small{ font-weight:400; color:var(--ink-faint); font-size:0.72rem; }
   .conv-chain{ display:flex; flex-direction:column; }
   .conv-row{
     display:flex; flex-direction:column; gap:6px;
@@ -250,6 +256,51 @@
   .opt-row{ display:flex; align-items:flex-start; gap:8px; }
 
   footer{ text-align:center; color:var(--ink-faint); font-size:0.72rem; margin-top:28px; line-height:1.5; }
+
+  /* giorni della settimana */
+  .day-scroll{
+    margin-top:14px; display:flex; gap:6px; overflow-x:auto;
+    padding-bottom:2px; -webkit-overflow-scrolling:touch;
+  }
+  .day-scroll::-webkit-scrollbar{ display:none; }
+  .day-pill{
+    appearance:none; border:1px solid var(--line); cursor:pointer;
+    font-family:inherit; background:var(--surface-2); color:var(--ink-soft);
+    padding:8px 0; border-radius:var(--radius-md); flex:1 0 46px;
+    display:flex; flex-direction:column; align-items:center; gap:1px;
+    transition:background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .day-pill .n{ font-size:0.88rem; font-weight:700; }
+  .day-pill .t{ font-size:0.62rem; font-weight:500; height:0.8rem; }
+  .day-pill[data-on="true"]{ background:var(--accent-on); color:var(--accent-on-ink); border-color:transparent; }
+  .day-pill[data-today="true"]:not([data-on="true"]){ border-color:var(--accent-on); }
+  .day-name{ font-size:0.78rem; color:var(--ink-soft); margin-top:10px; font-weight:600; }
+
+  /* pasti */
+  .meal{ padding:14px; }
+  .meal-head{ margin-bottom:6px; }
+  .meal-dish{ font-size:0.8rem; font-weight:600; color:var(--accent-on-ink); background:var(--accent-on-soft);
+    display:inline-block; border-radius:99px; padding:3px 10px; margin-bottom:10px; }
+  .meal-dish.free{ background:var(--accent-off-soft); color:var(--accent-off-ink); }
+  .lines{ display:flex; flex-direction:column; gap:7px; }
+  .line{ display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+  .alt{
+    appearance:none; border:1.5px solid transparent; cursor:default; font-family:inherit; color:var(--ink);
+    display:inline-flex; align-items:baseline; gap:5px; text-align:left;
+    background:var(--surface-2); border-radius:99px; padding:4px 10px; font-size:0.84rem; line-height:1.3;
+  }
+  .alt .q{ font-size:0.74rem; color:var(--ink-soft); }
+  .alt.pickable{ cursor:pointer; }
+  .alt.pickable.picked{ background:var(--accent-on-soft); border-color:var(--accent-on); }
+  .line.has-pick .alt.pickable:not(.picked){ opacity:0.5; }
+  .or{ font-size:0.7rem; color:var(--ink-faint); font-style:italic; }
+  .meal-note{ font-size:0.74rem; font-style:italic; color:var(--ink-faint); line-height:1.45; margin-top:10px; }
+  .changed{
+    margin-top:10px; font-size:0.74rem; line-height:1.45; color:var(--accent-off-ink);
+    background:var(--accent-off-soft); border-radius:var(--radius-sm); padding:8px 10px;
+  }
+  .changed b{ font-weight:700; }
+  .free-text{ font-size:0.86rem; color:var(--ink-soft); line-height:1.45; }
 </style>
 </head>
 <body>
@@ -259,11 +310,10 @@
     <div class="title-row">
       <h1>Piano Alimentare</h1>
     </div>
+    <div class="stats">Schema settimanale · primavera–estate</div>
 
-    <div class="toggle" id="dayToggle">
-      <button type="button" data-day="ON"><span>Giorno ON</span><span class="kcal num">1500 kcal · allenamento</span></button>
-      <button type="button" data-day="OFF"><span>Giorno OFF</span><span class="kcal num">1400 kcal · riposo</span></button>
-    </div>
+    <div class="day-scroll" id="daySelector"></div>
+    <div class="day-name" id="dayName"></div>
 
     <div class="progress-row">
       <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
@@ -274,14 +324,14 @@
   <details class="rules" id="rulesBox">
     <summary>Regole generali <span class="chev">▾</span></summary>
     <div class="rules-grid">
-      <div class="rule"><b>Pesare a crudo</b> — riso, pasta, cous cous, farro, avena, carne, pesce, patate.</div>
-      <div class="rule"><b>Olio EVO</b> — va sempre pesato, non variare le quantità.</div>
-      <div class="rule"><b>Da evitare</b> — carne rossa, zucchine, pistacchi.</div>
-      <div class="rule"><b>Acqua</b> — 2–2,5 litri al giorno.</div>
-      <div class="rule"><b>Creatina</b> — massimo 5 g al giorno.</div>
-      <div class="rule"><b>Varietà</b> — alternare il più possibile gli alimenti tra le combinazioni.</div>
-      <div class="rule"><b>Scelta libera</b> — in ogni pasto puoi scegliere qualsiasi combinazione proposta.</div>
-      <div class="rule"><b>Peso stabile</b> — normale nelle prime 2–3 settimane: si valuta la media nel tempo.</div>
+      <div class="rule"><b>Acqua</b> — almeno 1,5 litri al giorno.</div>
+      <div class="rule"><b>Olio EVO</b> — 20 g al giorno in totale (o altro grasso buono), da dividere tra i pasti.</div>
+      <div class="rule"><b>Frutta fresca</b> — almeno 2 porzioni al giorno.</div>
+      <div class="rule"><b>Pesare a crudo</b> — le grammature sono a crudo e al netto degli scarti.</div>
+      <div class="rule"><b>Spezie ed erbe</b> — si possono aggiungere a piacere a tutte le pietanze.</div>
+      <div class="rule"><b>Integrazione</b> — curcuma.</div>
+      <div class="rule"><b>Pasta</b> — integrale, di farro, di grano saraceno, di avena, senza glutine a basso indice glicemico (Spadoni) o di legumi (Legù, codice sconto PAZIENTEPARISI).</div>
+      <div class="rule"><b>Riso</b> — basmati, integrale, parboiled, rosso o nero.</div>
     </div>
   </details>
 
@@ -290,162 +340,284 @@
     <div class="conv-body">
       <div class="conv-input-row">
         <label for="convInput">Carne bianca</label>
-        <input type="number" id="convInput" class="conv-input num" value="150" min="0" step="5" inputmode="numeric">
+        <input type="number" id="convInput" class="conv-input num" value="60" min="0" step="5" inputmode="numeric">
         <span class="conv-unit">g, crudo</span>
       </div>
       <div class="conv-ref" id="convRef"></div>
       <div class="conv-legend">
+        <span><span class="sw schema"></span>secondo lo schema</span>
         <span><span class="sw protein"></span>a parità di proteine</span>
         <span><span class="sw kcal"></span>a parità di kcal</span>
       </div>
       <div class="conv-chain" id="convList"></div>
-      <div class="conv-note">Stima orientativa basata su valori nutrizionali medi, non parte del piano prescritto dal tuo nutrizionista. Fagioli e ceci sono considerati in scatola, sgocciolati. Verifica con il tuo nutrizionista prima di usarla per sostituzioni regolari.</div>
+      <div class="conv-note">“Secondo lo schema” usa le grammature del tuo nutrizionista: nei primi 60 g di carne bianca valgono 50 g di pesce grasso o 80 g di magro, nei secondi le dosi raddoppiano (120 g carne bianca = 100 g rossa = 100 g pesce grasso = 160 g magro = 150 g legumi in barattolo). Formaggi, tonno e salmone affumicato compaiono solo nei primi; le uova solo nel secondo (2 uova): sono proporzioni ricavate dallo schema, non dosi scritte per ogni quantità. Le colonne proteine e kcal sono stime su valori nutrizionali medi (alimenti crudi, legumi e tonno sgocciolati): servono solo come confronto. Per sostituzioni regolari chiedi conferma al tuo nutrizionista.</div>
     </div>
   </details>
 
   <div class="meals" id="meals"></div>
 
-  <footer>Tocca una combinazione per segnarla come scelta del pasto. Usa il pulsante accanto al titolo per spuntarlo come fatto.</footer>
+  <footer>Si apre sul giorno di oggi. Dove ci sono alternative (“o”), tocca quella che scegli. Usa il pulsante accanto al titolo per segnare il pasto come fatto.</footer>
 </div>
 
 <script>
 (function(){
-  var NOTE_BASMATI = "Sostituisce, a parità di kcal, riso + pollo (70 g + 150 g): piatto unico bilanciato per variare le fonti proteiche.";
+  // Ogni riga è un elenco di alternative: [nome, quantità]
+  function M(name, sub, dish, lines, extra){
+    var m = { name:name, sub:sub, dish:dish, lines:lines };
+    if (extra){ for (var k in extra) m[k] = extra[k]; }
+    return m;
+  }
+  var OIL = [['Olio EVO','']];
+  var FRUIT_SNACK = function(){ return M('Spuntino','o post-pranzo', null, [[['Frutta fresca','150 g'],['Frutta secca','10 g']]]); };
 
-  function opt(items, note){ return { items: items, note: note }; }
-
-  var PLAN = {
-    ON:{
-      kcal:1500, label:'Giorno ON', sub:'giorno di allenamento',
-      meals:[
-        { key:'colazione', name:'Colazione', options:[
-          opt([['Yogurt greco 0%','200 g'],['Avena','40 g'],['Frutti di bosco','100 g'],['Mandorle','10 g']]),
-          opt([['Uova','2'],['Albumi','150 g'],['Pane integrale','50 g'],['Kiwi','1']]),
-          opt([['Avena','40 g'],['Albumi','150 g'],['Uovo','1'],['Yogurt','100 g'],['Fragole','100 g']]),
-          opt([['Pane integrale','70 g'],['Fesa di tacchino','70 g'],['Formaggio light','30 g'],['Kiwi','1']]),
-          opt([['Avena','40 g'],['Latte scremato','200 ml'],['Whey','25 g'],['Fragole','100 g']]),
-          opt([['Skyr','250 g'],['Cereali integrali','35 g'],['Mela piccola','1'],['Noci','10 g']])
-        ]},
-        { key:'spuntino', name:'Spuntino', options:[
-          opt([['Skyr','170 g'],['Kiwi','1']]),
-          opt([['Whey','25 g'],['Mela','1']]),
-          opt([['Yogurt greco','150 g'],['Mandorle','10 g']]),
-          opt([['Fesa di tacchino','70 g'],['Gallette','2']]),
-          opt([['Uova sode','2'],['Frutto piccolo','1']]),
-          opt([['Fiocchi di latte','150 g'],['Kiwi','1']])
-        ]},
-        { key:'pranzo', name:'Pranzo', options:[
-          opt([['Riso','70 g'],['Pollo','150 g'],['Verdure','200–300 g'],['Olio EVO','10 g']]),
-          opt([['Pasta','70 g'],['Tacchino','150 g'],['Pomodoro','q.b.'],['Verdure','200 g'],['Olio EVO','10 g']]),
-          opt([['Gamberi','200 g'],['Riso','40 g'],['Verdure','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Tonno','120 g'],['Uova','2'],['Pane','40 g'],['Verdure','300 g'],['Olio EVO','5 g']]),
-          opt([['Riso basmati','30 g'],['Legumi secchi','120 g'],['Verdure','200–300 g'],['Olio EVO','10 g']], NOTE_BASMATI)
-        ]},
-        { key:'preworkout', name:'Pre-workout', time:'ore 15:00', options:[
-          opt([['Banana','1'],['Whey','20 g']]),
-          opt([['Gallette','3'],['Whey','20 g']]),
-          opt([['Mela','1'],['Whey','20 g']]),
-          opt([['Fette biscottate','2'],['Whey','20 g']]),
-          opt([['Yogurt greco','150 g'],['Banana piccola','1']])
-        ]},
-        { key:'cena', name:'Cena / Post-workout', options:[
-          opt([['Salmone','140 g'],['Patate','180 g'],['Verdure','200–300 g'],['Olio EVO','5 g']]),
-          opt([['Merluzzo','200 g'],['Pane integrale','60 g'],['Verdure','200–300 g'],['Olio EVO','10 g']]),
-          opt([['Tacchino','160 g'],['Riso','50 g'],['Verdure','200–300 g'],['Olio EVO','5 g']]),
-          opt([['Orata/branzino','200 g'],['Patate','200 g'],['Verdure','200–300 g'],['Olio EVO','5 g']]),
-          opt([['Gamberi','200 g'],['Riso','50 g'],['Verdure','200–300 g'],['Olio EVO','10 g']]),
-          opt([['Omelette (2 uova + 200 g albumi)',''],['Pane','50 g'],['Verdure','200–300 g'],['Olio EVO','10 g']]),
-          opt([['Tonno','150 g'],['Pane','60 g'],['Insalata/pomodori','200–300 g'],['Olio EVO','10 g']]),
-          opt([['Riso basmati','30 g'],['Legumi secchi','120 g'],['Verdure','200–300 g'],['Olio EVO','10 g']], NOTE_BASMATI)
-        ]}
-      ]
-    },
-    OFF:{
-      kcal:1400, label:'Giorno OFF', sub:'giorno non allenante',
-      meals:[
-        { key:'colazione', name:'Colazione', options:[
-          opt([['Uova','2'],['Albumi','150 g'],['Pane','40 g'],['Kiwi','1']]),
-          opt([['Yogurt greco','250 g'],['Avena','30 g'],['Noci','10 g'],['Frutti di bosco','100 g']]),
-          opt([['Avena','40 g'],['Albumi','150 g'],['Uovo','1'],['Yogurt','100 g']]),
-          opt([['Pane','60 g'],['Fesa di tacchino','70 g'],['Formaggio light','30 g'],['Kiwi','1']]),
-          opt([['Avena','40 g'],['Latte','200 ml'],['Whey','25 g'],['Cannella','q.b.']]),
-          opt([['Fiocchi di latte','200 g'],['Pane','40 g'],['Frutto piccolo','1'],['Mandorle','10 g']])
-        ]},
-        { key:'spuntino', name:'Spuntino', options:[
-          opt([['Skyr','170 g'],['Mandorle','10 g']]),
-          opt([['Whey','25 g'],['Kiwi','1']]),
-          opt([['Yogurt greco','150 g'],['Noci','10 g']]),
-          opt([['Fesa di tacchino','100 g']]),
-          opt([['Uova sode','2']]),
-          opt([['Fiocchi di latte','150 g']])
-        ]},
-        { key:'pranzo', name:'Pranzo', options:[
-          opt([['Pollo','150 g'],['Riso','55 g'],['Verdure','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Tacchino','160 g'],['Patate','200 g'],['Verdure','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Tonno','150 g'],['Pane','50 g'],['Insalata/pomodori','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Salmone','140 g'],['Patate','200 g'],['Verdure','250–300 g']]),
-          opt([['Pollo','150 g'],['Pasta integrale','50 g'],['Pomodoro/verdure','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Uova','2'],['Albumi','150 g'],['Pane','40 g'],['Verdure','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Gamberi','180 g'],['Riso','50 g'],['Verdure','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Riso basmati','30 g'],['Legumi secchi','120 g'],['Verdure','250–300 g'],['Olio EVO','10 g']], NOTE_BASMATI)
-        ]},
-        { key:'spuntinopom', name:'Spuntino pomeridiano', options:[
-          opt([['Skyr','170 g']]),
-          opt([['Whey','25 g'],['Kiwi','1']]),
-          opt([['Yogurt greco','150 g'],['Mandorle','10 g']]),
-          opt([['Fiocchi di latte','100 g'],['Kiwi','1']]),
-          opt([['Fesa di tacchino','80 g'],['Gallette','2']]),
-          opt([['Uova sode','2']])
-        ]},
-        { key:'cena', name:'Cena', options:[
-          opt([['Merluzzo','200 g'],['Patate','180 g'],['Verdure','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Pollo','160 g'],['Pane','40 g'],['Verdure','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Tacchino','170 g'],['Patate','180 g'],['Verdure','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Orata/branzino','200 g'],['Pane','40 g'],['Verdure','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Omelette (2 uova + 200 g albumi)',''],['Pane','40 g'],['Verdure','250–300 g'],['Olio EVO','10 g']]),
-          opt([['Riso basmati','30 g'],['Legumi secchi','120 g'],['Verdure','250–300 g'],['Olio EVO','10 g']], NOTE_BASMATI)
-        ]}
-      ]
-    }
+  var BREAKFAST_JAR = function(changed){
+    return M('Colazione', null, 'Dolce – Colazione in barattolo', [
+      [['Yogurt magro','125 g']],
+      [['Latte p.s. o vegetale','100 g']],
+      [['Cereali senza zucchero','30 g']],
+      [['Semi di chia','10 g']]
+    ], { note:'Da preparare la sera prima.', changed:changed });
   };
+  var BREAKFAST_MILK = function(changed){
+    return M('Colazione', null, 'Dolce', [
+      [['Latte p.s. o vegetale','125–200 g']],
+      [['Fette di legumi o grano saraceno','15 g'],['Gallette','15 g'],['Wasa','15 g']],
+      [['Burro di frutta secca','10 g']],
+      [['Marmellata','20 g']],
+      [['Cacao o cannella','a piacere']]
+    ], { note:'Burro di frutta secca: es. nocciole, arachidi, mandorle.', changed:changed });
+  };
+  var NO_ALBUME_BREAKFAST = '<b>Modificata:</b> nello schema originale c’erano i pancake con albume.';
 
-  // Convertitore porzioni equivalenti — valori nutrizionali medi per 100 g, crudo/sgocciolato
-  var CONV_BASE = { protein:23, kcal:165 }; // carne bianca (petto pollo/tacchino, crudo)
-  var CONV_CHAIN = [
-    { name:'Pesce magro', protein:17, kcal:76 },
-    { name:'Pesce grasso', protein:20, kcal:208 },
-    { name:'Mozzarella senza lattosio', protein:18, kcal:253 },
-    { name:'Ricotta', protein:9, kcal:146 },
-    { name:'Uova', protein:12.5, kcal:130 },
-    { name:'Carne rossa (magra)', protein:21, kcal:137 },
-    { name:'Fagioli in scatola', protein:6.7, kcal:91 },
-    { name:'Ceci in scatola', protein:7.3, kcal:139 }
+  var WEEK = [
+    { key:'lun', short:'Lun', name:'Lunedì', meals:[
+      BREAKFAST_MILK(NO_ALBUME_BREAKFAST + ' Al loro posto la colazione dolce del sabato.'),
+      FRUIT_SNACK(),
+      M('Pranzo', null, 'Primo con formaggio', [
+        [['Piadina','75 g']],
+        [['Caprino / fiocchi di latte','50 g'],['Formaggio molle','25 g']],
+        [['Zucchine grigliate','']],
+        [['Olio EVO + paté di olive','']]
+      ], { note:'Piadina fatta con fiocchi d’avena o farina di ceci frullati con acqua. Formaggio molle: es. Philadelphia Protein.' }),
+      M('Merenda','o post-cena', null, [
+        [['Frutta fresca','150 g']],
+        [['Noci','10 g']],
+        [['Cacao o cannella','q.b.']]
+      ]),
+      M('Cena', null, 'Secondo di pesce Omega 3', [
+        [['Pesce grasso','100 g'],['Pesce magro','160 g']],
+        [['Pane integrale/segale + pangrattato','45 g'],['Gallette','25 g'],['Wasa','30 g']],
+        [['Verdura','200 g']],
+        OIL
+      ], { note:'Lo schema prevede pesce grasso (salmone, sgombro, sarde, alici fresche) per gli Omega 3: preferiscilo quando puoi. Pesce magro: stessa equivalenza del mercoledì (100 g grasso = 160 g magro).' })
+    ]},
+    { key:'mar', short:'Mar', name:'Martedì', meals:[
+      BREAKFAST_JAR(),
+      FRUIT_SNACK(),
+      M('Pranzo', null, 'Primo con proteine', [
+        [['Riso basmati','60 g']],
+        [['Carne bianca','60 g'],['Pesce grasso','50 g'],['Pesce magro','80 g'],['Salmone affumicato','40 g']],
+        [['Verdurine miste','200 g']],
+        OIL
+      ], { changed:'<b>Modificato:</b> nello schema originale c’era l’albume strapazzato (130 g). Le alternative usano equivalenze presenti nello schema stesso: carne bianca 60 g (primo di carne del giovedì), pesce grasso 50 g o magro 80 g (primo di pesce della domenica), salmone affumicato 40 g (indicato al posto di 130 g di albume nella colazione del giovedì). Confermale con il tuo nutrizionista.' }),
+      M('Merenda','o post-cena', null, [
+        [['Frutta fresca','150 g']],
+        [['Grana','15 g']]
+      ]),
+      M('Cena', null, 'Secondo di legumi – polpette di legumi', [
+        [['Legumi freschi','150 g']],
+        [['Quinoa (+ pangrattato)','30 g']],
+        [['Verdura','200 g'],['Insalata a foglia','70 g']],
+        OIL
+      ], { note:'Vedi la ricetta delle polpette di legumi nel ricettario.' })
+    ]},
+    { key:'mer', short:'Mer', name:'Mercoledì', meals:[
+      M('Colazione', null, 'Dolce', [
+        [['Yogurt magro','125–250 g'],['Yogurt greco 0%','100–170 g']],
+        [['Cereali senza zucchero','15 g']],
+        [['Frutta fresca','75 g']],
+        [['Frutta secca','5 g']],
+        [['Uvetta','20 g'],['Sciroppo d’agave o d’acero','10 g']]
+      ]),
+      FRUIT_SNACK(),
+      M('Pranzo', null, 'Primo con formaggio', [
+        [['Riso nero Venere','60 g'],['Pasta di legumi','60 g']],
+        [['Grana','15 g'],['Mozzarella','50 g'],['Feta','25 g']],
+        [['Verdura','200 g']],
+        OIL
+      ]),
+      M('Merenda','o post-cena', 'Palline di cocco e ricotta', [
+        [['Cocco rapè','20 g']],
+        [['Ricotta','45 g']]
+      ], { note:'Da tenere in frigo. Vedi la ricetta nel ricettario.' }),
+      M('Cena', null, 'Secondo di pesce', [
+        [['Pesce grasso','100 g'],['Pesce magro','160 g']],
+        [['Patate','125 g'],['Riso basmati / quinoa','30 g']],
+        [['Verdura','200 g']],
+        OIL
+      ])
+    ]},
+    { key:'gio', short:'Gio', name:'Giovedì', meals:[
+      M('Colazione', null, 'Salata – Avocado toast', [
+        [['Pane di segale','45 g']],
+        [['Salmone affumicato','40–60 g']],
+        [['Avocado','30 g']]
+      ], { changed:'<b>Modificata:</b> tolta l’alternativa con albume (130–210 g), resta la versione con salmone affumicato.' }),
+      FRUIT_SNACK(),
+      M('Pranzo', null, 'Primo di carne', [
+        [['Cereali in chicco','60 g']],
+        [['Carne bianca','60 g']],
+        [['Verdura','200 g']],
+        [['Olio EVO + olive',''],['Avocado','']]
+      ], { note:'Cereali in chicco: es. cous cous, farro, orzo, grano saraceno, quinoa. Carne bianca: es. pollo a straccetti.' }),
+      M('Merenda','o post-cena', 'Frappé', [
+        [['Frutta fresca','150 g']],
+        [['Kefir','125 g']]
+      ]),
+      M('Cena', null, 'Secondo di legumi', [
+        [['Legumi secchi','50 g'],['Legumi surgelati / in barattolo','150 g']],
+        [['Pasta o riso','30 g']],
+        [['Verdura','200 g']],
+        OIL
+      ])
+    ]},
+    { key:'ven', short:'Ven', name:'Venerdì', meals:[
+      M('Colazione', null, 'Salata', [
+        [['Pane integrale/segale','45 g']],
+        [['Ricotta','40–60 g']],
+        [['Spremuta d’arancia',''],['Avocado','30 g']]
+      ]),
+      FRUIT_SNACK(),
+      M('Pranzo', null, 'Secondo di uova', [
+        [['Uova','2']],
+        [['Pane integrale/segale','45 g'],['Gallette','25 g'],['Wasa','30 g'],['Riso basmati / quinoa','30 g']],
+        [['Verdura','200 g'],['Insalata a foglia','70 g']],
+        [['Olio EVO',''],['Avocado','']]
+      ]),
+      M('Merenda','o post-cena', 'Palline di ceci e cioccolato', [
+        [['Ceci in barattolo','50 g']],
+        [['Cioccolato fondente','10 g']]
+      ], { note:'Da tenere in frigo. Vedi la ricetta nel ricettario.' }),
+      M('Cena', null, 'Primo con piadina, panino o pasta', [
+        [['Piadina','75 g'],['Panino integrale','90 g'],['Pasta','60 g']],
+        [['Salmone affumicato','45 g'],['Tonno in scatola','40–80 g'],['Hummus di ceci','75 g'],['Formaggio molle','25 g']],
+        [['Verdura','200 g'],['Insalata a foglia','70 g']],
+        [['Olio EVO',''],['Avocado','']]
+      ], { note:'Per il condimento puoi anche usare mezze dosi di due alternative.' })
+    ]},
+    { key:'sab', short:'Sab', name:'Sabato', meals:[
+      BREAKFAST_MILK(),
+      FRUIT_SNACK(),
+      M('Pranzo', null, 'Secondo di legumi', [
+        [['Hummus di ceci','150 g']],
+        [['Pane integrale/segale','45 g'],['Gallette','25 g'],['Wasa','30 g']],
+        [['Verdura','200 g']],
+        [['Olio EVO',''],['Salsa tahina','']]
+      ], { note:'Verdura: es. verdure miste grigliate.' }),
+      M('Merenda','o post-cena', null, [
+        [['Frutta fresca','150 g']],
+        [['Burro d’arachidi','10 g'],['Semi','10 g'],['Frutta secca','10 g']]
+      ]),
+      M('Cena', null, 'Pasto libero', [], { free:true })
+    ]},
+    { key:'dom', short:'Dom', name:'Domenica', meals:[
+      BREAKFAST_JAR(NO_ALBUME_BREAKFAST + ' Al loro posto la colazione in barattolo del martedì.'),
+      FRUIT_SNACK(),
+      M('Pranzo', null, 'Primo di pesce', [
+        [['Pasta di farro o grano saraceno','60 g'],['Riso nero Venere','60 g']],
+        [['Pesce grasso','50 g'],['Pesce magro','80 g']],
+        [['Verdura','200 g'],['Insalata a foglia','70 g']],
+        OIL
+      ]),
+      M('Merenda','o post-cena', null, [
+        [['Frutta fresca','150 g']],
+        [['Noci','10 g']],
+        [['Cacao o cannella','q.b.']]
+      ]),
+      M('Cena', null, 'Secondo di carne', [
+        [['Carne bianca','120 g'],['Carne rossa','100 g']],
+        [['Patate','125 g'],['Polenta','30 g']],
+        [['Verdura','200 g']],
+        [['Olio EVO',''],['Salsa tahina','']]
+      ])
+    ]}
   ];
-  var CONV_KEY = 'sara-piano:convGrams';
+  // chiavi stabili per i pasti
+  var MEAL_KEYS = ['colazione','spuntino','pranzo','merenda','cena'];
+  WEEK.forEach(function(d){ d.meals.forEach(function(m, i){ m.key = MEAL_KEYS[i]; }); });
+
+  // ---- Convertitore porzioni equivalenti ----
+  // Equivalenze dallo schema: grammi per 60 g di carne bianca (dose dei primi).
+  // Valori nutrizionali medi per 100 g (crudo / sgocciolato), solo come confronto.
+  var CONV_BASE = { protein:23, kcal:105 }; // petto di pollo/tacchino crudo
+  var CONV_CHAIN = [
+    { name:'Pesce grasso', schema:[50],  protein:20,   kcal:180 },
+    { name:'Pesce magro',  schema:[80],  protein:17,   kcal:72 },
+    { name:'Carne rossa',  schema:[50],  protein:21,   kcal:130 },
+    { name:'Uova', unit:'uova', schema:[1], perPiece:55, protein:12.5, kcal:130 },
+    { name:'Legumi in barattolo / freschi / surgelati', schema:[75], protein:7, kcal:105 },
+    { name:'Legumi secchi', schema:[25], protein:22, kcal:320 },
+    { name:'Hummus di ceci', schema:[75], protein:8, kcal:170 },
+    { name:'Tonno in scatola', schema:[40,80], protein:25, kcal:105 },
+    { name:'Salmone affumicato', schema:[45], protein:25, kcal:147 },
+    { name:'Mozzarella', schema:[50], protein:18.5, kcal:253 },
+    { name:'Fiocchi di latte / caprino', schema:[50], protein:11, kcal:100 },
+    { name:'Feta', schema:[25], protein:15.5, kcal:250 },
+    { name:'Formaggio molle', note:'es. Philadelphia Protein', schema:[25] },
+    { name:'Grana', schema:[15], protein:33, kcal:392 }
+  ];
+  var CONV_KEY = 'sara-piano:convGrams-v2';
+
+  function el(tag, cls, html){
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  }
+
+  function fmtNum(n){
+    var r = Math.round(n * 2) / 2; // a mezzi
+    return String(r).replace('.', ',');
+  }
+  function eggs(n){
+    var r = Math.round(n * 2) / 2;
+    return fmtNum(r) + (r === 1 ? ' uovo' : ' uova');
+  }
+  function roundTo5(n){ return Math.max(0, Math.round(n / 5) * 5); }
 
   function renderConverter(){
     var input = document.getElementById('convInput');
     var grams = parseFloat(input.value);
     if (!isFinite(grams) || grams < 0) grams = 0;
+    var factor = grams / 60;
     var proteinTarget = grams * CONV_BASE.protein / 100;
     var kcalTarget = grams * CONV_BASE.kcal / 100;
 
     document.getElementById('convRef').innerHTML =
       'Riferimento: <b>' + Math.round(grams) + ' g</b> di carne bianca ≈ <b>' + Math.round(kcalTarget) + ' kcal</b> · <b>' +
-      Math.round(proteinTarget * 10) / 10 + ' g</b> di proteine.';
+      String(Math.round(proteinTarget * 10) / 10).replace('.', ',') + ' g</b> di proteine.';
 
     var list = document.getElementById('convList');
     list.innerHTML = '';
     CONV_CHAIN.forEach(function(f){
-      var eqProtein = f.protein > 0 ? (proteinTarget / f.protein * 100) : 0;
-      var eqKcal = f.kcal > 0 ? (kcalTarget / f.kcal * 100) : 0;
+      var schemaTxt;
+      if (f.unit === 'uova'){
+        schemaTxt = eggs(f.schema[0] * factor);
+      } else {
+        schemaTxt = f.schema.map(function(v){ return roundTo5(v * factor); }).join('–') + ' g';
+      }
+      var vals = '<span class="conv-value schema"><span class="lbl">schema</span><span class="num">' + schemaTxt + '</span></span>';
+      if (f.protein){
+        var eqP = proteinTarget / f.protein * 100;
+        var eqK = kcalTarget / f.kcal * 100;
+        var pTxt = f.unit === 'uova' ? eggs(eqP / f.perPiece) : Math.round(eqP) + ' g';
+        var kTxt = f.unit === 'uova' ? eggs(eqK / f.perPiece) : Math.round(eqK) + ' g';
+        vals += '<span class="conv-value"><span class="lbl">proteine</span><span class="num">' + pTxt + '</span></span>' +
+                '<span class="conv-value"><span class="lbl">kcal</span><span class="num">' + kTxt + '</span></span>';
+      }
       var row = el('div', 'conv-row');
-      row.innerHTML =
-        '<span class="name">' + f.name + '</span>' +
-        '<div class="conv-values">' +
-          '<span class="conv-value"><span class="lbl">proteine</span><span class="num">' + Math.round(eqProtein) + ' g</span></span>' +
-          '<span class="conv-value"><span class="lbl">kcal</span><span class="num">' + Math.round(eqKcal) + ' g</span></span>' +
-        '</div>';
+      row.innerHTML = '<span class="name">' + f.name + (f.note ? ' <small>' + f.note + '</small>' : '') + '</span>' +
+        '<div class="conv-values">' + vals + '</div>';
       list.appendChild(row);
     });
   }
@@ -462,97 +634,69 @@
     renderConverter();
   }
 
-  var STORE_KEY = 'sara-piano:data';
-  var DAY_KEY = 'sara-piano:dayType';
+  // ---- Stato ----
+  var STORE_KEY = 'sara-piano:week';
 
   function todayStr(){
     try { return new Date().toLocaleDateString('sv-SE'); }
     catch(e){ return new Date().toISOString().slice(0,10); }
   }
-
   function loadStore(){
-    var raw;
+    var raw, data = {};
     try { raw = localStorage.getItem(STORE_KEY); } catch(e){ raw = null; }
-    var data = {};
     if (raw){ try { data = JSON.parse(raw) || {}; } catch(e){ data = {}; } }
-    // prune entries older than 14 days
     var cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 14);
-    Object.keys(data).forEach(function(d){
-      if (new Date(d) < cutoff) delete data[d];
-    });
+    Object.keys(data).forEach(function(d){ if (new Date(d) < cutoff) delete data[d]; });
     return data;
   }
-  function saveStore(data){
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch(e){}
-  }
+  function saveStore(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch(e){} }
 
   var store = loadStore();
   var today = todayStr();
-  var dayType = 'ON';
-  try { dayType = localStorage.getItem(DAY_KEY) || 'ON'; } catch(e){}
-  if (dayType !== 'ON' && dayType !== 'OFF') dayType = 'ON';
+  var todayKey = WEEK[(new Date().getDay() + 6) % 7].key; // getDay: 0 = domenica
+  var dayKey = todayKey;
 
   function dayState(){
     if (!store[today]) store[today] = {};
-    if (!store[today][dayType]) store[today][dayType] = { sel:{}, done:{} };
-    return store[today][dayType];
+    if (!store[today][dayKey]) store[today][dayKey] = { done:{}, pick:{} };
+    return store[today][dayKey];
   }
+  function currentDay(){ return WEEK.filter(function(d){ return d.key === dayKey; })[0]; }
 
-  function setDayType(dt){
-    dayType = dt;
-    try { localStorage.setItem(DAY_KEY, dayType); } catch(e){}
-    render();
-  }
-
-  function toggleSelect(mealKey, idx){
-    var st = dayState();
-    st.sel[mealKey] = (st.sel[mealKey] === idx) ? undefined : idx;
-    saveStore(store);
-    render();
-  }
-  function toggleDone(mealKey){
-    var st = dayState();
-    st.done[mealKey] = !st.done[mealKey];
-    saveStore(store);
-    render();
-  }
-
-  function el(tag, cls, html){
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (html !== undefined) e.innerHTML = html;
-    return e;
-  }
-
-  function renderToggle(){
-    var wrap = document.getElementById('dayToggle');
-    wrap.querySelectorAll('button').forEach(function(b){
-      b.setAttribute('data-on', String(b.getAttribute('data-day') === dayType));
-      b.onclick = function(){ setDayType(b.getAttribute('data-day')); };
+  function renderDays(){
+    var wrap = document.getElementById('daySelector');
+    wrap.innerHTML = '';
+    WEEK.forEach(function(d){
+      var b = el('button', 'day-pill', '<span class="n">' + d.short + '</span><span class="t">' + (d.key === todayKey ? 'oggi' : '') + '</span>');
+      b.type = 'button';
+      b.setAttribute('data-on', String(d.key === dayKey));
+      b.setAttribute('data-today', String(d.key === todayKey));
+      b.onclick = function(){ dayKey = d.key; render(); window.scrollTo(0, 0); };
+      wrap.appendChild(b);
     });
+    document.getElementById('dayName').textContent = currentDay().name + (dayKey === todayKey ? ' · oggi' : '');
   }
 
-  function renderProgress(plan, st){
-    var total = plan.meals.length;
-    var done = plan.meals.filter(function(m){ return st.done[m.key]; }).length;
-    var pct = total ? Math.round(done / total * 100) : 0;
+  function renderProgress(day, st){
+    var total = day.meals.length;
+    var done = day.meals.filter(function(m){ return st.done[m.key]; }).length;
     var fill = document.getElementById('progressFill');
-    fill.style.width = pct + '%';
-    fill.style.background = 'var(--accent-' + (dayType === 'ON' ? 'on' : 'off') + ')';
+    fill.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+    fill.style.background = 'var(--accent-on)';
     document.getElementById('progressLabel').textContent = done + '/' + total + ' pasti';
   }
 
-  function renderMeals(plan, st){
+  function renderMeals(day, st){
     var container = document.getElementById('meals');
     container.innerHTML = '';
-    plan.meals.forEach(function(meal){
+    day.meals.forEach(function(meal){
       var card = el('div', 'meal');
-      card.setAttribute('data-daytype', dayType);
+      card.setAttribute('data-daytype', 'ON');
 
       var head = el('div', 'meal-head');
       var titleWrap = el('div', 'meal-title');
       titleWrap.appendChild(el('h2', null, meal.name));
-      if (meal.time) titleWrap.appendChild(el('span', 'meal-time', meal.time));
+      if (meal.sub) titleWrap.appendChild(el('span', 'meal-time', meal.sub));
       head.appendChild(titleWrap);
 
       var isDone = !!st.done[meal.key];
@@ -560,49 +704,51 @@
       doneBtn.type = 'button';
       doneBtn.setAttribute('data-done', String(isDone));
       doneBtn.innerHTML = '<span class="dot"></span><span>' + (isDone ? 'Fatto' : 'Segna fatto') + '</span>';
-      doneBtn.onclick = function(){ toggleDone(meal.key); };
+      doneBtn.onclick = function(){ st.done[meal.key] = !st.done[meal.key]; saveStore(); render(); };
       head.appendChild(doneBtn);
-
       card.appendChild(head);
 
-      var optsWrap = el('div', 'options');
-      var selectedIdx = st.sel[meal.key];
-      meal.options.forEach(function(o, idx){
-        var optBtn = el('div', 'option' + (selectedIdx === idx ? ' selected' : ''));
-        optBtn.setAttribute('role', 'button');
-        optBtn.tabIndex = 0;
+      if (meal.dish) card.appendChild(el('div', 'meal-dish' + (meal.free ? ' free' : ''), meal.dish));
 
-        var row = el('div', 'opt-row');
-        row.appendChild(el('span', 'radio'));
-        var chips = el('div', 'chips');
-        o.items.forEach(function(pair){
-          var name = pair[0], qty = pair[1];
-          var chip = el('span', 'chip');
-          chip.innerHTML = '<span>' + name + '</span>' + (qty ? '<span class="q num">' + qty + '</span>' : '');
-          chips.appendChild(chip);
+      if (meal.free){
+        card.appendChild(el('div', 'free-text', 'Cena libera, come indicato nello schema.'));
+      }
+
+      var lines = el('div', 'lines');
+      meal.lines.forEach(function(alts, li){
+        var pickKey = meal.key + ':' + li;
+        var picked = st.pick[pickKey];
+        var row = el('div', 'line' + (alts.length > 1 && picked !== undefined ? ' has-pick' : ''));
+        alts.forEach(function(a, ai){
+          if (ai > 0) row.appendChild(el('span', 'or', 'o'));
+          var chip = el(alts.length > 1 ? 'button' : 'span', 'alt' + (alts.length > 1 ? ' pickable' : '') + (picked === ai ? ' picked' : ''));
+          chip.innerHTML = '<span>' + a[0] + '</span>' + (a[1] ? '<span class="q num">' + a[1] + '</span>' : '');
+          if (alts.length > 1){
+            chip.type = 'button';
+            chip.onclick = function(){
+              st.pick[pickKey] = (st.pick[pickKey] === ai) ? undefined : ai;
+              saveStore(); render();
+            };
+          }
+          row.appendChild(chip);
         });
-        row.appendChild(chips);
-        optBtn.appendChild(row);
-
-        if (o.note) optBtn.appendChild(el('div', 'option-note', o.note));
-
-        optBtn.addEventListener('click', function(){ toggleSelect(meal.key, idx); });
-        optBtn.addEventListener('keydown', function(ev){
-          if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); toggleSelect(meal.key, idx); }
-        });
-        optsWrap.appendChild(optBtn);
+        lines.appendChild(row);
       });
-      card.appendChild(optsWrap);
+      card.appendChild(lines);
+
+      if (meal.note) card.appendChild(el('div', 'meal-note', meal.note));
+      if (meal.changed) card.appendChild(el('div', 'changed', meal.changed));
+
       container.appendChild(card);
     });
   }
 
   function render(){
-    var plan = PLAN[dayType];
+    var day = currentDay();
     var st = dayState();
-    renderToggle();
-    renderProgress(plan, st);
-    renderMeals(plan, st);
+    renderDays();
+    renderProgress(day, st);
+    renderMeals(day, st);
   }
 
   render();
